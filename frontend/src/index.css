@@ -78,6 +78,7 @@
     --space-xxl: 3rem;
     
     --transition-fast: 0.15s ease;
+    --transition-normal: 0.25s ease;
   }
 
   html {

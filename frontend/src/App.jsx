@@ -70,6 +70,7 @@ function App() {
   const [chatMessages, setChatMessages] = useState([]);
   const [chatSending, setChatSending] = useState(false);
   const chatEndRef = useRef(null);
+  const chatReaderRef = useRef(null);
 
   // Contract Generation State
   const [genParams, setGenParams] = useState({
@@ -89,6 +90,17 @@ function App() {
   const [guideSearch, setGuideSearch] = useState('');
   const [activeGuideDetail, setActiveGuideDetail] = useState(null);
 
+  const handleClearSession = () => {
+    localStorage.removeItem('bharatlex_contract_id');
+    localStorage.removeItem('bharatlex_analysis');
+    localStorage.removeItem('bharatlex_original_text');
+    setContractId('');
+    setAnalysisResult(null);
+    setOriginalText('');
+    setChatMessages([]);
+    setActiveTab('dashboard');
+  };
+
   // Persist key to local storage
   const handleApiKeyChange = (e) => {
     const value = e.target.value;
@@ -104,10 +116,16 @@ function App() {
   // Load chat history when contractId changes or on init
   useEffect(() => {
     if (contractId) {
-      fetch(`/api/contract/${contractId}`)
+      const controller = new AbortController();
+      fetch(`/api/contract/${contractId}`, { signal: controller.signal })
         .then(res => {
+          if (res.status === 404) {
+            handleClearSession();
+            alert('Your contract session has expired or the backend was restarted. Please upload the contract again.');
+            throw new Error('Session not found');
+          }
           if (res.ok) return res.json();
-          throw new Error('Not found');
+          throw new Error('Failed to load contract details');
         })
         .then(data => {
           if (data.chat_history) {
@@ -119,9 +137,29 @@ function App() {
             setChatMessages(normalized);
           }
         })
-        .catch(err => console.log('Could not load chat history:', err));
+        .catch(err => {
+          if (err.name !== 'AbortError') {
+            console.log('Could not load chat history:', err);
+          }
+        });
+
+      return () => controller.abort();
     }
   }, [contractId]);
+
+  // Cleanup active chat reader stream on tab switch or unmount
+  useEffect(() => {
+    return () => {
+      if (chatReaderRef.current) {
+        try {
+          chatReaderRef.current.cancel();
+        } catch (e) {
+          console.error('Error cancelling chat reader on cleanup:', e);
+        }
+        chatReaderRef.current = null;
+      }
+    };
+  }, [activeTab]);
 
   const handleDrag = (e) => {
     e.preventDefault();
@@ -214,6 +252,16 @@ function App() {
     e.preventDefault();
     if (!chatInput.trim() || !contractId || chatSending) return;
 
+    // Cancel any active reader before starting a new request
+    if (chatReaderRef.current) {
+      try {
+        chatReaderRef.current.cancel();
+      } catch (err) {
+        console.error('Error cancelling active reader:', err);
+      }
+      chatReaderRef.current = null;
+    }
+
     const userMessage = chatInput;
     setChatInput('');
     setChatSending(true);
@@ -233,11 +281,18 @@ function App() {
         })
       });
 
+      if (response.status === 404) {
+        handleClearSession();
+        alert('Your contract session has expired or the backend was restarted. Please upload the contract again.');
+        return;
+      }
+
       if (!response.ok) {
         throw new Error('Failed to send message');
       }
 
       const reader = response.body.getReader();
+      chatReaderRef.current = reader;
       const decoder = new TextDecoder();
       let buffer = '';
       let fullModelResponse = '';
@@ -295,6 +350,7 @@ function App() {
       });
       setChatMessages(prev => [...prev, { role: 'system', content: `Error sending message: ${error.message}` }]);
     } finally {
+      chatReaderRef.current = null;
       setChatSending(false);
     }
   };
@@ -363,7 +419,13 @@ function App() {
             className={`nav-button ${activeTab === 'dashboard' ? 'active' : ''}`}
             onClick={() => setActiveTab('dashboard')}
           >
-            Dashboard
+            <svg className="nav-icon" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="7" height="7" />
+              <rect x="14" y="3" width="7" height="7" />
+              <rect x="14" y="14" width="7" height="7" />
+              <rect x="3" y="14" width="7" height="7" />
+            </svg>
+            <span>Dashboard</span>
           </button>
           
           <button 
@@ -373,21 +435,32 @@ function App() {
             title={!analysisResult ? 'Upload a contract to view analysis' : ''}
             style={{ opacity: !analysisResult ? 0.6 : 1 }}
           >
-            Audit and Analysis
+            <svg className="nav-icon" viewBox="0 0 24 24">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            </svg>
+            <span>Audit and Analysis</span>
           </button>
           
           <button 
             className={`nav-button ${activeTab === 'generate' ? 'active' : ''}`}
             onClick={() => setActiveTab('generate')}
           >
-            Draft Builder
+            <svg className="nav-icon" viewBox="0 0 24 24">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+              <path d="M18.5 2.5a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+            </svg>
+            <span>Draft Builder</span>
           </button>
           
           <button 
             className={`nav-button ${activeTab === 'guide' ? 'active' : ''}`}
             onClick={() => setActiveTab('guide')}
           >
-            Legal Guide
+            <svg className="nav-icon" viewBox="0 0 24 24">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            </svg>
+            <span>Legal Guide</span>
           </button>
         </div>
 
@@ -497,6 +570,18 @@ function App() {
         )}
 
         {/* TAB 2: AUDIT & ANALYSIS */}
+        {activeTab === 'analyze' && !analysisResult && (
+          <div className="glass-panel" style={{ textAlign: 'center', padding: '3rem var(--space-xl)', maxWidth: '600px', margin: '2rem auto' }}>
+            <h2 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: '12px' }}>No contract uploaded</h2>
+            <p style={{ color: 'var(--color-text-secondary)', marginBottom: '24px', fontSize: '0.95rem' }}>
+              Please upload a contract on the dashboard first to view the audit and analysis report.
+            </p>
+            <button className="btn-action primary" onClick={() => setActiveTab('dashboard')}>
+              Go to Dashboard
+            </button>
+          </div>
+        )}
+
         {activeTab === 'analyze' && analysisResult && (
           <div className="workspace-layout">
             
@@ -532,11 +617,6 @@ function App() {
                         {msg.content}
                       </div>
                     ))
-                  )}
-                  {chatSending && (
-                    <div className="chat-message model" style={{ fontStyle: 'italic', color: 'var(--color-text-muted)' }}>
-                      Assistant is typing...
-                    </div>
                   )}
                   <div ref={chatEndRef} />
                 </div>

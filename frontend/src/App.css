@@ -68,6 +68,15 @@
   border-inline-start: 3px solid var(--color-accent);
 }
 
+.nav-icon {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+}
+
 /* Main Dashboard Panel */
 .main-content {
   margin-inline-start: 260px;
@@ -220,7 +229,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
-  max-block-size: 700px;
 }
 
 .doc-viewer-header {
@@ -818,7 +826,7 @@ textarea.form-control {
     padding: var(--space-lg) var(--space-xs);
     align-items: center;
   }
-  .logo-text, .nav-button span:last-child {
+  .logo-text, .nav-button span {
     display: none;
   }
   .main-content {

@@ -2,6 +2,8 @@ import os
 import uuid
 import json
 import time
+import asyncio
+
 from typing import List, Optional
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
@@ -98,6 +100,8 @@ async def analyze_contract(
             "filename": file.filename,
             "analysis": analysis
         }
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to process file: {str(e)}")
 
@@ -155,10 +159,8 @@ async def chat_with_contract(
                 chat_history.append({"role": "model", "content": full_response})
                 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
-
-
 @app.post("/api/generate")
-def generate_agreement(
+async def generate_agreement(
     request: GenerateRequest, 
     x_gemini_api_key: Optional[str] = Header(None)
 ):
@@ -166,7 +168,7 @@ def generate_agreement(
     try:
         api_key = x_gemini_api_key or os.environ.get("GEMINI_API_KEY")
         params = request.model_dump() if hasattr(request, "model_dump") else request.dict()
-        contract_text = generate_contract_draft(params, api_key)
+        contract_text = await asyncio.to_thread(generate_contract_draft, params, api_key)
         return {"contract_text": contract_text}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to generate contract: {str(e)}")
