@@ -2,7 +2,7 @@ import os
 import uuid
 import json
 from typing import List, Optional
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
@@ -52,7 +52,10 @@ def health_check():
     return {"status": "ok", "api_key_loaded": bool(os.environ.get("GEMINI_API_KEY"))}
 
 @app.post("/api/analyze")
-async def analyze_contract(file: UploadFile = File(...)):
+async def analyze_contract(
+    file: UploadFile = File(...), 
+    x_gemini_api_key: Optional[str] = Header(None)
+):
     """
     Uploads a contract file, extracts its text, analyzes it using Gemini,
     stores it in-memory, and returns the analysis report.
@@ -64,7 +67,7 @@ async def analyze_contract(file: UploadFile = File(...)):
         if not text:
             raise HTTPException(status_code=400, detail="Document appears to be empty or unreadable.")
         
-        api_key = os.environ.get("GEMINI_API_KEY")
+        api_key = x_gemini_api_key or os.environ.get("GEMINI_API_KEY")
         analysis = analyze_contract_text(text, api_key)
         
         # Store in-memory with a unique ID
@@ -97,7 +100,10 @@ def get_contract(contract_id: str):
     }
 
 @app.post("/api/chat")
-async def chat_with_contract(request: ChatRequest):
+async def chat_with_contract(
+    request: ChatRequest, 
+    x_gemini_api_key: Optional[str] = Header(None)
+):
     """
     Sends a question about the contract to the AI assistant.
     Streams back answers using Server-Sent Events (SSE) and saves chat history.
@@ -111,7 +117,7 @@ async def chat_with_contract(request: ChatRequest):
     chat_history = contract_data["chat_history"]
     
     def event_generator():
-        api_key = os.environ.get("GEMINI_API_KEY")
+        api_key = x_gemini_api_key or os.environ.get("GEMINI_API_KEY")
         full_response = ""
         
         # Call the generator from utils
@@ -134,11 +140,14 @@ async def chat_with_contract(request: ChatRequest):
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 @app.post("/api/generate")
-def generate_agreement(request: GenerateRequest):
+def generate_agreement(
+    request: GenerateRequest, 
+    x_gemini_api_key: Optional[str] = Header(None)
+):
     """Generates a legal contract draft based on input parameters."""
     try:
-        api_key = os.environ.get("GEMINI_API_KEY")
-        params = request.dict()
+        api_key = x_gemini_api_key or os.environ.get("GEMINI_API_KEY")
+        params = request.model_dump() if hasattr(request, "model_dump") else request.dict()
         contract_text = generate_contract_draft(params, api_key)
         return {"contract_text": contract_text}
     except Exception as e:

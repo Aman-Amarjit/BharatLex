@@ -22,8 +22,21 @@ def parse_file(file_content: bytes, filename: str) -> str:
     elif filename.endswith(".docx"):
         docx_file = io.BytesIO(file_content)
         doc = docx.Document(docx_file)
-        text = "\n".join([paragraph.text for paragraph in doc.paragraphs])
-        return text.strip()
+        text_parts = []
+        
+        # Extract from paragraphs
+        for paragraph in doc.paragraphs:
+            if paragraph.text:
+                text_parts.append(paragraph.text)
+                
+        # Extract from tables (common for payment schedules/deadlines)
+        for table in doc.tables:
+            for row in table.rows:
+                row_text = [cell.text.strip() for cell in row.cells if cell.text.strip()]
+                if row_text:
+                    text_parts.append(" | ".join(row_text))
+                    
+        return "\n".join(text_parts).strip()
         
     else:
         # Default fallback to plain text UTF-8
