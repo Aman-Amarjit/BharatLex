@@ -88,6 +88,7 @@ def analyze_contract_text(text: str, api_key: str = None) -> dict:
     )
 
     prompt = f"Analyze the following contract text:\n\n{text}"
+    response_text = ""
 
     try:
         response = client.models.generate_content(

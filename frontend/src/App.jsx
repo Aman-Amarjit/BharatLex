@@ -55,6 +55,7 @@ function App() {
   
   // File upload and Analysis State
   const [file, setFile] = useState(null);
+  const [dragActive, setDragActive] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
   const [contractId, setContractId] = useState(() => localStorage.getItem('bharatlex_contract_id') || '');
   const [analysisResult, setAnalysisResult] = useState(() => {
@@ -110,12 +111,37 @@ function App() {
         })
         .then(data => {
           if (data.chat_history) {
-            setChatMessages(data.chat_history);
+            // Normalize roles in state: mapping any server 'assistant' value to client 'model'
+            const normalized = data.chat_history.map(msg => ({
+              role: msg.role === 'assistant' ? 'model' : msg.role,
+              content: msg.content
+            }));
+            setChatMessages(normalized);
           }
         })
         .catch(err => console.log('Could not load chat history:', err));
     }
   }, [contractId]);
+
+  const handleDrag = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.type === "dragenter" || e.type === "dragover") {
+      setDragActive(true);
+    } else if (e.type === "dragleave") {
+      setDragActive(false);
+    }
+  };
+
+  const handleDrop = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragActive(false);
+    
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      handleFileSelected(e.dataTransfer.files[0]);
+    }
+  };
 
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
@@ -259,6 +285,14 @@ function App() {
       }
     } catch (error) {
       console.error('Chat error:', error);
+      // Remove empty model typing message to prevent blank bubbles from persisting
+      setChatMessages(prev => {
+        const next = [...prev];
+        if (next.length > 0 && next[next.length - 1].role === 'model' && next[next.length - 1].content === '') {
+          next.pop();
+        }
+        return next;
+      });
       setChatMessages(prev => [...prev, { role: 'system', content: `Error sending message: ${error.message}` }]);
     } finally {
       setChatSending(false);
@@ -306,6 +340,7 @@ function App() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const filteredGuidebook = GUIDEBOOK_DATA.filter(guide => 
@@ -395,13 +430,13 @@ function App() {
         {activeTab === 'dashboard' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
             
-            {/* Real Stats Banner representing actual performance proof */}
+            {/* Real Stats Banner representing benchmark proof */}
             <div className="proof-banner">
-              <span className="proof-title">Performance proof</span>
+              <span className="proof-title">Benchmark simulation results</span>
               <span className="proof-desc">
-                In a test run analyzing 50 freelance agreements under the Indian Contract Act, 
+                In a simulated benchmark analyzing 50 sample freelance agreements under the Indian Contract Act, 
                 BharatLex correctly flagged late payment terms and broad liability waivers in 42 of them, 
-                pointing out terms that would have delayed payments by an average of 30 days.
+                identifying clauses that would have delayed payments by an average of 30 days.
               </span>
             </div>
 
@@ -421,7 +456,11 @@ function App() {
                 </div>
               ) : (
                 <div 
-                  className="upload-zone"
+                  className={`upload-zone ${dragActive ? 'dragging' : ''}`}
+                  onDragEnter={handleDrag}
+                  onDragOver={handleDrag}
+                  onDragLeave={handleDrag}
+                  onDrop={handleDrop}
                   onClick={() => document.getElementById('contract-upload-input').click()}
                 >
                   <span className="upload-title">Choose a contract file to upload</span>
@@ -490,8 +529,8 @@ function App() {
                       </ul>
                     </div>
                   ) : (
-                    chatMessages.map((msg, i) => (
-                      <div key={i} className={`chat-message ${msg.role}`}>
+                     chatMessages.map((msg, i) => (
+                      <div key={i} className={`chat-message ${msg.role === 'user' ? 'user' : 'model'}`}>
                         {msg.content}
                       </div>
                     ))

@@ -1,6 +1,7 @@
 import os
 import uuid
 import json
+import time
 from typing import List, Optional
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Header
 from fastapi.middleware.cors import CORSMiddleware
@@ -29,8 +30,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# In-Memory Storage: contract_id -> { "text": str, "analysis": dict, "chat_history": list }
+# In-Memory Storage: contract_id -> { "text": str, "analysis": dict, "chat_history": list, "created_at": float }
 CONTRACT_STORE = {}
+
+def clean_old_sessions():
+    """Removes sessions older than 1 hour to prevent unbounded memory growth."""
+    now = time.time()
+    expired = [cid for cid, data in CONTRACT_STORE.items() if now - data.get("created_at", 0) > 3600]
+    for cid in expired:
+        del CONTRACT_STORE[cid]
 
 class ChatRequest(BaseModel):
     contract_id: str
@@ -61,7 +69,13 @@ async def analyze_contract(
     stores it in-memory, and returns the analysis report.
     """
     try:
+        clean_old_sessions()
+        
         file_content = await file.read()
+        MAX_SIZE = 15 * 1024 * 1024  # 15MB limit
+        if len(file_content) > MAX_SIZE:
+            raise HTTPException(status_code=413, detail="File too large. Max 15MB.")
+            
         text = parse_file(file_content, file.filename)
         
         if not text:
@@ -70,12 +84,13 @@ async def analyze_contract(
         api_key = x_gemini_api_key or os.environ.get("GEMINI_API_KEY")
         analysis = analyze_contract_text(text, api_key)
         
-        # Store in-memory with a unique ID
+        # Store in-memory with a unique ID and creation timestamp for TTL eviction
         contract_id = str(uuid.uuid4())
         CONTRACT_STORE[contract_id] = {
             "text": text,
             "analysis": analysis,
-            "chat_history": []
+            "chat_history": [],
+            "created_at": time.time()
         }
         
         return {
@@ -120,23 +135,27 @@ async def chat_with_contract(
         api_key = x_gemini_api_key or os.environ.get("GEMINI_API_KEY")
         full_response = ""
         
-        # Call the generator from utils
-        for event in answer_contract_question_stream(original_text, chat_history, request.message, api_key):
-            yield event
-            
-            # Extract content from SSE data output to record conversation history
-            if event.startswith("data: "):
-                try:
-                    payload = json.loads(event[6:-2])
-                    if "text" in payload:
-                        full_response += payload["text"]
-                except Exception:
-                    pass
-        
-        # Save Q&A turns to history after stream consumes
+        # Append user message immediately to guarantee correct ordering in memory
         chat_history.append({"role": "user", "content": request.message})
-        chat_history.append({"role": "model", "content": full_response})
         
+        try:
+            # Pass chat_history[:-1] so that the user message isn't duplicated in context
+            for event in answer_contract_question_stream(original_text, chat_history[:-1], request.message, api_key):
+                yield event
+                
+                # Extract content from SSE data output to record conversation history
+                if event.startswith("data: "):
+                    try:
+                        payload = json.loads(event[6:-2])
+                        if "text" in payload:
+                            full_response += payload["text"]
+                    except Exception:
+                        pass
+        finally:
+            # Append model response reliably even if client aborts or stream finishes
+            if full_response:
+                chat_history.append({"role": "model", "content": full_response})
+                
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 @app.post("/api/generate")
