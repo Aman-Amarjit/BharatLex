@@ -135,15 +135,12 @@ async def chat_with_contract(
         api_key = x_gemini_api_key or os.environ.get("GEMINI_API_KEY")
         full_response = ""
         
-        # Append user message immediately to guarantee correct ordering in memory
-        chat_history.append({"role": "user", "content": request.message})
+        # Snapshot the current chat history to prevent concurrent requests from jumbling history order
+        history_snapshot = list(chat_history)
         
         try:
-            # Pass chat_history[:-1] so that the user message isn't duplicated in context
-            for event in answer_contract_question_stream(original_text, chat_history[:-1], request.message, api_key):
+            for event in answer_contract_question_stream(original_text, history_snapshot, request.message, api_key):
                 yield event
-                
-                # Extract content from SSE data output to record conversation history
                 if event.startswith("data: "):
                     try:
                         payload = json.loads(event[6:-2])
@@ -152,11 +149,13 @@ async def chat_with_contract(
                     except Exception:
                         pass
         finally:
-            # Append model response reliably even if client aborts or stream finishes
+            # Append both the user and model turns atomically after stream finishes or aborts
+            chat_history.append({"role": "user", "content": request.message})
             if full_response:
                 chat_history.append({"role": "model", "content": full_response})
                 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
+
 
 @app.post("/api/generate")
 def generate_agreement(

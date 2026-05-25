@@ -432,11 +432,9 @@ function App() {
             
             {/* Real Stats Banner representing benchmark proof */}
             <div className="proof-banner">
-              <span className="proof-title">Benchmark simulation results</span>
+              <span className="proof-title">How it works</span>
               <span className="proof-desc">
-                In a simulated benchmark analyzing 50 sample freelance agreements under the Indian Contract Act, 
-                BharatLex correctly flagged late payment terms and broad liability waivers in 42 of them, 
-                identifying clauses that would have delayed payments by an average of 30 days.
+                Upload your contract file to scan for terms that deviate from standard business practices under the Indian Contract Act. The AI auditor flags late payment terms, broad liability waivers, and background intellectual property transfers, explaining why they matter and suggesting edits.
               </span>
             </div>
 
