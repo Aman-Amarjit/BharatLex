@@ -318,7 +318,8 @@ function App() {
     <div className="app-container">
       {/* Sidebar Navigation */}
       <nav className="sidebar">
-        <div className="logo-container">
+        <div className="logo-container" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <img src="/logo.png" alt="BharatLex Logo" style={{ width: '32px', height: '32px', borderRadius: '4px' }} />
           <span className="logo-text">BharatLex</span>
         </div>
         
