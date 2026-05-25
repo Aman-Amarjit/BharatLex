@@ -1,0 +1,128 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@layer reset, base, components, utilities;
+
+@layer reset {
+  html, body, div, span, h1, h2, h3, h4, h5, h6, p, blockquote, pre, a, code, img, ul, ol, li, form, label, legend, table, caption, tbody, tfoot, thead, tr, th, td, article, aside, canvas, details, embed, figure, figcaption, footer, header, hgroup, menu, nav, output, ruby, section, summary, time, mark, audio, video {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  body {
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ol, ul {
+    list-style: none;
+  }
+
+  img, video, canvas, svg {
+    max-inline-size: 100%;
+    block-size: auto;
+    vertical-align: middle;
+  }
+
+  input, button, textarea, select {
+    font: inherit;
+    color: inherit;
+    background: transparent;
+    border: none;
+  }
+  
+  button {
+    cursor: pointer;
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    
+    /* Plain Sans Serif Font */
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    
+    /* Flat Design System (No gradients, no glassmorphism) */
+    --color-bg-deep: #0e0f12;
+    --color-bg-surface: #16181d;
+    --color-bg-card: #1c1e24;
+    
+    --color-accent: #10b981; /* Clean Emerald Green accent */
+    --color-accent-subtle: rgba(16, 185, 129, 0.08);
+    
+    /* Severity Colors (Flat, distinct) */
+    --color-danger: #ef4444;
+    --color-danger-subtle: rgba(239, 68, 68, 0.08);
+    --color-warning: #f59e0b;
+    --color-warning-subtle: rgba(245, 158, 11, 0.08);
+    --color-info: #3b82f6;
+    --color-info-subtle: rgba(59, 130, 246, 0.08);
+    
+    /* Neutral Typography */
+    --color-text-primary: #f3f4f6;
+    --color-text-secondary: #9ca3af;
+    --color-text-muted: #6b7280;
+    
+    /* Solid flat borders */
+    --border-color: #2a2d35;
+    --border-color-active: #10b981;
+    
+    /* Spacing variables for consistent vertical rhythm */
+    --space-xs: 0.25rem;
+    --space-sm: 0.5rem;
+    --space-md: 1rem;
+    --space-lg: 1.5rem;
+    --space-xl: 2rem;
+    --space-xxl: 3rem;
+    
+    --transition-fast: 0.15s ease;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    font-size: 16px;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-bg-deep);
+    color: var(--color-text-primary);
+    overflow-x: hidden;
+    min-block-size: 100dvh;
+  }
+
+  ::selection {
+    background-color: var(--color-accent);
+    color: var(--color-bg-deep);
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: var(--color-bg-deep);
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #2a2d35;
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3f4450;
+  }
+
+  * {
+    scrollbar-color: #2a2d35 var(--color-bg-deep);
+    scrollbar-width: thin;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
