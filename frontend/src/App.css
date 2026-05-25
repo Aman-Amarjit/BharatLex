@@ -151,7 +151,7 @@
 }
 
 /* Flat Panel/Card (Replacing glass panels) */
-.glass-panel {
+.flat-panel {
   background: var(--color-bg-surface);
   border: 1px solid var(--border-color);
   border-radius: 8px;

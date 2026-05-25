@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import ReactMarkdown from 'react-markdown';
 import './App.css';
 
 // Pre-defined Indian Legal Guidebook data (Written in plain, human language)
@@ -50,7 +51,9 @@ What you should do:
 ];
 
 function App() {
-  const [activeTab, setActiveTab] = useState('dashboard');
+  const [activeTab, setActiveTab] = useState(
+    () => localStorage.getItem('bharatlex_analysis') ? 'analyze' : 'dashboard'
+  );
   const [apiKey, setApiKey] = useState(() => localStorage.getItem('bharatlex_api_key') || '');
   
   // File upload and Analysis State
@@ -215,18 +218,13 @@ function App() {
       setContractId(data.contract_id);
       setAnalysisResult(data.analysis);
       
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const text = e.target.result;
-        const isBinary = fileToUpload.name.endsWith('.pdf') || fileToUpload.name.endsWith('.docx');
-        const displayedText = isBinary 
-          ? `[Document: ${fileToUpload.name}]\n\nFormat: Binary parsed successfully.\n\nSummary of extraction:\n${data.analysis.summary}` 
-          : text;
-        setOriginalText(displayedText);
-        localStorage.setItem('bharatlex_original_text', displayedText);
-      };
-      
       if (fileToUpload.name.endsWith('.txt')) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const text = e.target.result;
+          setOriginalText(text);
+          localStorage.setItem('bharatlex_original_text', text);
+        };
         reader.readAsText(fileToUpload);
       } else {
         const details = `[Document: ${fileToUpload.name}]\n\nJurisdiction: ${data.analysis.metadata?.jurisdiction || 'Not specified'}\nParties: ${(data.analysis.metadata?.parties || []).join(' and ') || 'Not specified'}\nDuration: ${data.analysis.metadata?.duration || 'Not specified'}\n\nProcessed successfully.`;
@@ -512,7 +510,7 @@ function App() {
             </div>
 
             {/* Document Uploader */}
-            <div className="glass-panel">
+            <div className="flat-panel">
               <h2 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: '12px' }}>Audit a contract</h2>
               <p style={{ color: 'var(--color-text-secondary)', marginBottom: '24px', fontSize: '0.95rem' }}>
                 Upload any contract (Freelance Agreement, NDA, IP Assignment, Vendor Contract) in PDF, Word (.docx), or Text format. 
@@ -551,7 +549,7 @@ function App() {
             </div>
 
             {/* Featured guides */}
-            <div className="glass-panel">
+            <div className="flat-panel">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                 <h2 style={{ fontSize: '1.25rem', fontWeight: 600 }}>Legal fundamentals for independent workers</h2>
                 <button className="btn-action" onClick={() => setActiveTab('guide')}>View all guides</button>
@@ -571,7 +569,7 @@ function App() {
 
         {/* TAB 2: AUDIT & ANALYSIS */}
         {activeTab === 'analyze' && !analysisResult && (
-          <div className="glass-panel" style={{ textAlign: 'center', padding: '3rem var(--space-xl)', maxWidth: '600px', margin: '2rem auto' }}>
+          <div className="flat-panel" style={{ textAlign: 'center', padding: '3rem var(--space-xl)', maxWidth: '600px', margin: '2rem auto' }}>
             <h2 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: '12px' }}>No contract uploaded</h2>
             <p style={{ color: 'var(--color-text-secondary)', marginBottom: '24px', fontSize: '0.95rem' }}>
               Please upload a contract on the dashboard first to view the audit and analysis report.
@@ -586,7 +584,7 @@ function App() {
           <div className="workspace-layout">
             
             {/* Left: Original Document */}
-            <div className="glass-panel doc-viewer">
+            <div className="flat-panel doc-viewer">
               <div className="doc-viewer-header">
                 <h2 style={{ fontSize: '1.15rem', fontWeight: 600 }}>Document text</h2>
                 <span style={{ fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>ID: {contractId.slice(0,8)}</span>
@@ -614,7 +612,7 @@ function App() {
                   ) : (
                      chatMessages.map((msg, i) => (
                       <div key={i} className={`chat-message ${msg.role === 'user' ? 'user' : 'model'}`}>
-                        {msg.content}
+                        <ReactMarkdown>{msg.content}</ReactMarkdown>
                       </div>
                     ))
                   )}
@@ -638,7 +636,7 @@ function App() {
             </div>
 
             {/* Right: Analysis details */}
-            <div className="glass-panel">
+            <div className="flat-panel">
               <nav className="analysis-tabs">
                 <button 
                   className={`tab-btn ${analysisSubTab === 'summary' ? 'active' : ''}`}
@@ -664,7 +662,9 @@ function App() {
               {analysisSubTab === 'summary' && (
                 <div className="analysis-section">
                   <h3 style={{ fontSize: '1.1rem', fontWeight: 600 }}>Plain English summary</h3>
-                  <p className="analysis-summary-text">{analysisResult.summary}</p>
+                  <div className="analysis-summary-text">
+                    <ReactMarkdown>{analysisResult.summary}</ReactMarkdown>
+                  </div>
                   
                   <div className="meta-grid">
                     <div className="meta-pill">
@@ -716,13 +716,13 @@ function App() {
                             </div>
                             
                             <div className="risk-explanation">
-                              <strong>Why it matters:</strong> {flag.explanation}
+                              <strong>Why it matters:</strong> <ReactMarkdown>{flag.explanation}</ReactMarkdown>
                             </div>
                             
                             <div className="risk-alternative">
                               <span className="alternative-label">Suggested edit:</span>
                               <div className="alternative-text">
-                                {flag.alternative}
+                                <ReactMarkdown>{flag.alternative}</ReactMarkdown>
                               </div>
                             </div>
                           </div>
@@ -744,7 +744,9 @@ function App() {
                     {analysisResult.negotiation_points?.map((point, index) => (
                       <div key={index} className="negotiation-item">
                         <span className="negotiation-number">{index + 1}</span>
-                        <div className="negotiation-text">{point}</div>
+                        <div className="negotiation-text">
+                          <ReactMarkdown>{point}</ReactMarkdown>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -756,7 +758,7 @@ function App() {
 
         {/* TAB 3: DRAFT BUILDER */}
         {activeTab === 'generate' && (
-          <div className="glass-panel">
+          <div className="flat-panel">
             <h2 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: '4px' }}>Draft an agreement</h2>
             <p style={{ color: 'var(--color-text-secondary)', marginBottom: '24px', fontSize: '0.9rem' }}>
               Create simple legal agreements tailored to Indian jurisdiction. Customize the fields below.
@@ -899,7 +901,9 @@ function App() {
                   </div>
                 ) : (
                   <div className="preview-content">
-                    {generatedText ? generatedText : (
+                    {generatedText ? (
+                      <ReactMarkdown>{generatedText}</ReactMarkdown>
+                    ) : (
                       <span style={{ color: 'var(--color-text-muted)', fontStyle: 'italic' }}>
                         Your generated agreement will appear here. Fill out the fields and click "Generate".
                       </span>
@@ -914,7 +918,7 @@ function App() {
         {/* TAB 4: LEGAL GUIDE */}
         {activeTab === 'guide' && (
           <div className="guidebook-layout">
-            <div className="glass-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div className="flat-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 600 }}>Indian legal guidebook</h2>
               <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.95rem' }}>
                 Search and read plain-language guides on taxes, payment laws, and intellectual property.
@@ -955,7 +959,7 @@ function App() {
       {/* Guidebook Detailed View Modal */}
       {activeGuideDetail && (
         <div className="modal-overlay" onClick={() => setActiveGuideDetail(null)}>
-          <div className="glass-panel modal-content" onClick={(e) => e.stopPropagation()}>
+          <div className="flat-panel modal-content" onClick={(e) => e.stopPropagation()}>
             <header className="modal-header">
               <h3>{activeGuideDetail.title}</h3>
               <button 

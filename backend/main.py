@@ -153,9 +153,9 @@ async def chat_with_contract(
                     except Exception:
                         pass
         finally:
-            # Append both the user and model turns atomically after stream finishes or aborts
-            chat_history.append({"role": "user", "content": request.message})
+            # Append both the user and model turns atomically after stream finishes if response was generated
             if full_response:
+                chat_history.append({"role": "user", "content": request.message})
                 chat_history.append({"role": "model", "content": full_response})
                 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
